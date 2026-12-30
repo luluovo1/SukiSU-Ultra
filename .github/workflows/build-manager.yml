@@ -98,36 +98,16 @@ jobs:
           echo "Certificate size: $SIZE_HEX ($SIZE_DEC bytes)"
           echo "Certificate hash: $HASH"
 
-      - name: Extract release certificate hash and size
+      - name: Set official expected signature
         if: github.event_name != 'pull_request'
         id: extract_release
-        env:
-          PROD_KEYSTORE: ${{ secrets.KEYSTORE }}
-          PROD_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          PROD_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
-          if [ -z "$PROD_KEYSTORE" ]; then
-            echo "KEYSTORE secret is not configured; release build keeps the default expected hash."
-            exit 0
-          fi
-
-          echo "$PROD_KEYSTORE" | base64 -d > release-key.p12
-
-          keytool -exportcert \
-            -alias "$PROD_KEY_ALIAS" \
-            -keystore release-key.p12 \
-            -storepass "$PROD_KEYSTORE_PASSWORD" \
-            -file release-cert.der
-
-          SIZE_DEC=$(stat -c%s release-cert.der)
-          SIZE_HEX=$(printf '0x%04x' "$SIZE_DEC")
-          echo "expected_size=$SIZE_HEX" >> $GITHUB_OUTPUT
-
-          HASH=$(sha256sum release-cert.der | awk '{print $1}')
-          echo "expected_hash=$HASH" >> $GITHUB_OUTPUT
-
-          echo "Release certificate size: $SIZE_HEX ($SIZE_DEC bytes)"
-          echo "Release certificate hash: $HASH"
+          # This build must accept the official SukiSU release signature.
+          # Emit the upstream defaults from kernel/Kbuild (0x35c / 947ae944...)
+          # instead of deriving a hash from the fork's private keystore.
+          echo "expected_size=0x35c" >> $GITHUB_OUTPUT
+          echo "expected_hash=947ae944f3de4ed4c21a7e4f7953ecf351bfa2b36239da37a34111ad29993eef" >> $GITHUB_OUTPUT
+          echo "Expected signature: official (size 0x35c, hash 947ae944)"
 
 
   determine-version:
@@ -149,7 +129,7 @@ jobs:
           set -euo pipefail
           git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
           COMMIT_COUNT=$(git rev-list --count refs/remotes/origin/main)
-          VERSION_CODE=$((40000 + COMMIT_COUNT - 2815))
+          VERSION_CODE=$((30000 + COMMIT_COUNT + 996))
           echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
           echo "KernelSU version code: $VERSION_CODE (main commits: $COMMIT_COUNT)"
 
@@ -289,7 +269,7 @@ jobs:
           # still rotates regularly for detection purposes. The version
           # formula mirrors manager/build.gradle.kts getVersionCode().
           COMMIT_COUNT=$(git rev-list --count HEAD)
-          VERSION_WINDOW=$(( (4 * 10000 + COMMIT_COUNT - 2815) / 100 ))
+          VERSION_WINDOW=$(( (30000 + COMMIT_COUNT + 996) / 100 ))
           echo "Random-word seed (version window): $VERSION_WINDOW"
 
           mapfile -t WORDS < <(python3 "$GITHUB_WORKSPACE/.github/scripts/random_words.py" "$VERSION_WINDOW")
@@ -321,7 +301,7 @@ jobs:
           find . -depth -type d -name 'sukisu' \
             -execdir mv {} "$word2" \;
 
-          find . -depth -type d -name 'ultra' \
+          find . -depth -type d -name 'nova' \
             -execdir mv {} "$word3" \;
 
           find . -depth -type d -name 'io' \
@@ -357,13 +337,13 @@ jobs:
 
           # Replace package references inside files.
           find . -type f -exec sed -i \
-            -e "s/com\.sukisu\.ultra/$word1.$word2.$word3/g" \
-            -e "s/io\.sukisu\.ultra/$word4.$word2.$word3/g" \
+            -e "s/com\.sukisu\.nova/$word1.$word2.$word3/g" \
+            -e "s/io\.sukisu\.nova/$word4.$word2.$word3/g" \
             -e "s/com\.sukisu\.zako/$word1.$word2.zako/g" \
-            -e "s/com\/sukisu\/ultra/$word1\/$word2\/$word3/g" \
-            -e "s/io\/sukisu\/ultra/$word4\/$word2\/$word3/g" \
-            -e "s/io_sukisu_ultra/${word4}_${word2}_${word3}/g" \
-            -e "s/com_sukisu_ultra/${word1}_${word2}_${word3}/g" \
+            -e "s/com\/sukisu\/nova/$word1\/$word2\/$word3/g" \
+            -e "s/io\/sukisu\/nova/$word4\/$word2\/$word3/g" \
+            -e "s/io_sukisu_nova/${word4}_${word2}_${word3}/g" \
+            -e "s/com_sukisu_nova/${word1}_${word2}_${word3}/g" \
             {} +
 
           # --- Detection-surface scrubbing ---
@@ -409,7 +389,7 @@ jobs:
             -e "s/val defaultManagerName = .*/val defaultManagerName = \"${word10}\"/" \
             app/build.gradle.kts
           sed -i \
-            -e "s/return getGitDescribe()/return \"4.2.1\"/" \
+            -e "s/return getGitDescribe()/return \"3.0.0\"/" \
             build.gradle.kts
 
           # Neutralize detection-grade manifest surfaces: zip/apk and
@@ -948,7 +928,7 @@ jobs:
             -S "$PROD_KEY_PASSWORD"
       - name: Publish rolling CI prerelease
         env:
-          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         shell: bash
         run: |
@@ -1130,7 +1110,7 @@ jobs:
           export VERSION="$(git rev-list --count HEAD)"
           mapfile -d '' APKS < <(find ./apks/split-manager -type f -name '*.apk' -print0 | sort -z)
           test "${#APKS[@]}" -gt 0
-          bash scripts/upload-telegram.sh "${APKS[@]}"
+          bash .github/scripts/upload-telegram.sh "${APKS[@]}"
 
 
       # --------------------------------------------------------
@@ -1158,4 +1138,4 @@ jobs:
           export VERSION="$(git rev-list --count HEAD)"
           mapfile -d '' APKS < <(find ./apks/split-manager-spoofed -type f -name '*.apk' -print0 | sort -z)
           test "${#APKS[@]}" -gt 0
-          bash scripts/upload-telegram.sh "${APKS[@]}"
+          bash .github/scripts/upload-telegram.sh "${APKS[@]}"

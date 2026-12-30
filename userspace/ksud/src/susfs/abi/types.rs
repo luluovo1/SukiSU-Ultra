@@ -4,9 +4,9 @@
 //! exactly because the syscall passes them by raw pointer.
 
 use super::consts::{
-    NEW_UTS_LEN, SUSFS_ENABLED_FEATURES_SIZE, SUSFS_FAKE_CMDLINE_OR_BOOTCONFIG_SIZE,
-    SUSFS_MAX_PATHNAME, SUSFS_MAX_VARIANT_BUFSIZE, SUSFS_MAX_VERSION_BUFSIZE,
-    SUSFS_PRIORITY_UID_FILTER_APP_STR_SIZE,
+    NEW_UTS_LEN, SUSFS_APP_STR_BUF_SIZE, SUSFS_ENABLED_FEATURES_SIZE,
+    SUSFS_FAKE_CMDLINE_OR_BOOTCONFIG_SIZE, SUSFS_MAX_PATHNAME, SUSFS_MAX_VARIANT_BUFSIZE,
+    SUSFS_MAX_VERSION_BUFSIZE, SUSFS_PRIORITY_UID_FILTER_APP_STR_SIZE,
 };
 
 #[repr(C)]
@@ -36,19 +36,19 @@ pub struct SusfsUname {
 
 #[repr(C)]
 pub struct SusfsLog {
-    pub enabled: u32,
+    pub enabled: bool,
     pub err: i32,
 }
 
 #[repr(C)]
 pub struct SusfsAvcLogSpoofing {
-    pub enabled: u32,
+    pub enabled: bool,
     pub err: i32,
 }
 
 #[repr(C)]
 pub struct SusfsHideSusMnts {
-    pub enabled: u32,
+    pub enabled: bool,
     pub err: i32,
 }
 
@@ -56,13 +56,13 @@ pub struct SusfsHideSusMnts {
 pub struct SusfsOpenRedirect {
     pub target_pathname: [u8; SUSFS_MAX_PATHNAME],
     pub redirected_pathname: [u8; SUSFS_MAX_PATHNAME],
-    pub uid_scheme: u32,
+    pub uid_scheme: i32,
     pub err: i32,
 }
 
 #[repr(C)]
 pub struct SusfsKstat {
-    pub is_statically: u32,
+    pub is_statically: bool,
     pub target_ino: u64,
     pub target_pathname: [u8; SUSFS_MAX_PATHNAME],
     pub spoofed_ino: u64,
@@ -90,6 +90,12 @@ pub struct SusfsMap {
 #[repr(C)]
 pub struct SusfsSusPath {
     pub target_pathname: [u8; SUSFS_MAX_PATHNAME],
+    pub err: i32,
+}
+
+#[repr(C)]
+pub struct SusfsSusPathUidFilter {
+    pub app_strings: [u8; SUSFS_APP_STR_BUF_SIZE],
     pub err: i32,
 }
 
