@@ -29,7 +29,7 @@ fun getGitDescribe(): String {
 fun getVersionCode(): Int {
     val commitCount = getGitCommitCount()
     val major = 3
-    val end = 4001
+    val end = 4002
     return major * 10000 + commitCount - end
 }
 
